@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TV Copilot Live: every signal, losses included</title>
+<meta name="description" content="The public record of TV Copilot, a crypto futures signal engine: every signal since 30 August 2026 with its chart, levels and result, updated every 30 minutes.">
+<link rel="canonical" href="https://swayam89.github.io/tv-copilot-live/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="TV Copilot Live: every signal, losses included">
+<meta property="og:description" content="Every signal since 30 August with its chart, levels and result. Updated every 30 minutes from the live engine.">
+<meta property="og:url" content="https://swayam89.github.io/tv-copilot-live/">
+<meta property="og:image" content="https://swayam89.github.io/tv-copilot-live/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="TV Copilot Live: every signal, losses included">
+<meta name="twitter:description" content="Every signal since 30 August with its chart, levels and result. Updated every 30 minutes.">
+<meta name="twitter:image" content="https://swayam89.github.io/tv-copilot-live/og.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="data/record.json" as="fetch" crossorigin>
+<style>
+/* Tokens. Colours come from the TV Copilot app icon: its navy panel and its green and red candles. */
+:root{
+  --color-surface:#0f141c;          /* icon background, the page is the app's own panel */
+  --color-surface-raised:#151c27;   /* one step up for panels, same hue */
+  --color-surface-sunk:#0b0f15;     /* chart wells sit below the page */
+  --color-line:#243041;             /* hairlines, 3:1 against surface for UI edges */
+  --color-text:#ebe6da;             /* warm off-white so long tables don't glare */
+  --color-text-muted:#9ba5b2;       /* 6.9:1 on surface, still body-safe */
+  --color-win:#26d07c;              /* icon's green candle, only ever means profit */
+  --color-loss:#f05454;             /* icon's red candle, only ever means loss */
+  --color-flat:#7f8a98;             /* expired, break-even, open */
+  --color-action:#f2b441;           /* the one accent: focus, active filter, links */
+  --font-display:-apple-system,BlinkMacSystemFont,"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif; /* system face: zero download on a data-heavy page */
+  --font-figures:ui-monospace,"SF Mono","Cascadia Mono","JetBrains Mono",Menlo,Consolas,monospace; /* every number is a ledger entry, so it gets fixed-width digits */
+  --step--1:clamp(.8rem,.78rem + .1vw,.85rem);
+  --step-0:clamp(1rem,.97rem + .15vw,1.06rem);
+  --step-1:clamp(1.25rem,1.18rem + .3vw,1.4rem);
+  --step-2:clamp(1.56rem,1.4rem + .7vw,1.95rem);
+  --step-3:clamp(1.95rem,1.6rem + 1.6vw,2.9rem);
+  --step-4:clamp(2.4rem,1.8rem + 3vw,4.4rem);  /* ratio 1.25, stretched at the top for the headline */
+  --space-1:.25rem;--space-2:.5rem;--space-3:.75rem;--space-4:1rem;--space-5:1.5rem;--space-6:2rem;--space-7:3rem;--space-8:4.5rem;--space-9:7rem;
+  --radius:3px;                      /* near-square: this is a terminal, not a card deck */
+  --ease:cubic-bezier(.2,.7,.2,1);
+  --max:1200px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--color-surface);color:var(--color-text);font:400 var(--step-0)/1.55 var(--font-display)}
+a{color:var(--color-action);text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--color-action);outline-offset:3px}
+.wrap{max-width:var(--max);margin:0 auto;padding:0 var(--space-5)}
+.num{font-family:var(--font-figures);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.win{color:var(--color-win)}.loss{color:var(--color-loss)}.flat{color:var(--color-flat)}
+.muted{color:var(--color-text-muted)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+header.top{border-bottom:1px solid var(--color-line)}
+header.top .wrap{display:flex;align-items:center;gap:var(--space-4);min-height:56px}
+.brand{display:flex;align-items:center;gap:var(--space-3);font-weight:700;letter-spacing:-.01em;color:var(--color-text);text-decoration:none}
+.brand img{width:26px;height:26px}
+.live{margin-left:auto;display:flex;align-items:center;gap:var(--space-2);font-size:var(--step--1);color:var(--color-text-muted)}
+.live i{width:8px;height:8px;border-radius:50%;background:var(--color-win);box-shadow:0 0 0 3px rgba(38,208,124,.18)}
+
+.hero{padding-block:var(--space-8) var(--space-6)}
+.hero h1{font-size:var(--step-4);line-height:1.02;letter-spacing:-.035em;font-weight:800;margin:0 0 var(--space-5);max-width:14ch}
+.hero p{max-width:60ch;color:var(--color-text-muted);margin:0;font-size:var(--step-1);line-height:1.45}
+.hero p strong{color:var(--color-text);font-weight:600}
+
+.stats{display:grid;grid-template-columns:repeat(6,1fr);border-top:1px solid var(--color-line);border-bottom:1px solid var(--color-line);margin-top:var(--space-7)}
+.stat{padding:var(--space-5) var(--space-4) var(--space-5) 0}
+.stat+.stat{padding-left:var(--space-4);border-left:1px solid var(--color-line)}
+.stat dt{font-size:var(--step--1);color:var(--color-text-muted);margin-bottom:var(--space-2)}
+.stat dd{margin:0;font-size:var(--step-2);font-weight:600}
+.stat.lead dd{font-size:var(--step-3);line-height:1}
+.fine{font-size:var(--step--1);color:var(--color-text-muted);margin:var(--space-3) 0 0;max-width:80ch}
+
+.curve{margin:var(--space-7) 0 0;background:var(--color-surface-sunk);border-top:1px solid var(--color-line);border-bottom:1px solid var(--color-line)}
+.curve .wrap{padding-top:var(--space-6);padding-bottom:var(--space-5)}
+.curve h2,.section h2{font-size:var(--step-1);margin:0 0 var(--space-2);letter-spacing:-.01em}
+#equity{width:100%;height:clamp(220px,32vw,360px);display:block;margin-top:var(--space-4)}
+
+.section{padding-block:var(--space-8)}
+.split{display:grid;grid-template-columns:5fr 7fr;gap:var(--space-7);align-items:start}
+.split h2{font-size:var(--step-3);line-height:1.08;letter-spacing:-.03em;margin:0 0 var(--space-4)}
+.split p{max-width:52ch;color:var(--color-text-muted);margin:0 0 var(--space-4)}
+.funnel{list-style:none;margin:0;padding:0}
+.funnel li{display:grid;grid-template-columns:8.5rem 1fr;gap:var(--space-4);align-items:center;padding:var(--space-4) 0;border-top:1px solid var(--color-line)}
+.funnel li:last-child{border-bottom:1px solid var(--color-line)}
+.funnel b{font-size:var(--step-2);font-weight:600;text-align:right}
+.funnel .bar{height:6px;background:var(--color-text-muted);border-radius:1px;margin-bottom:var(--space-2);min-width:3px}
+.funnel li:nth-child(n+3) .bar{background:var(--color-win)}
+.funnel span{font-size:var(--step--1);color:var(--color-text-muted)}
+.parts{margin:var(--space-6) 0 0;padding:0;list-style:none;columns:2;column-gap:var(--space-6)}
+.parts li{break-inside:avoid;margin:0 0 var(--space-4);padding-left:var(--space-4);border-left:2px solid var(--color-line);font-size:var(--step--1);color:var(--color-text-muted)}
+.parts strong{display:block;color:var(--color-text);font-size:var(--step-0);font-weight:600}
+
+.log-head{display:flex;flex-wrap:wrap;align-items:end;gap:var(--space-4);margin-bottom:var(--space-5)}
+.log-head h2{margin:0;font-size:var(--step-3);letter-spacing:-.03em}
+.filters{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-left:auto}
+.filters button,.more{font:500 var(--step--1)/1 var(--font-display);color:var(--color-text);background:transparent;border:1px solid var(--color-line);border-radius:var(--radius);padding:.6rem .8rem;min-height:36px;cursor:pointer;transition:border-color 160ms var(--ease),background 160ms var(--ease)}
+.filters button:hover,.more:hover{border-color:var(--color-text-muted)}
+.filters button[aria-pressed="true"]{border-color:var(--color-action);color:var(--color-action)}
+.search{font:400 var(--step--1) var(--font-display);background:var(--color-surface-raised);color:var(--color-text);border:1px solid var(--color-line);border-radius:var(--radius);padding:.6rem .8rem;min-height:36px;width:10rem}
+table{width:100%;border-collapse:collapse;font-size:var(--step--1)}
+thead th{text-align:left;font-weight:500;color:var(--color-text-muted);padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--color-line);white-space:nowrap}
+tbody td{padding:var(--space-3);border-bottom:1px solid var(--color-line);vertical-align:middle;white-space:nowrap}
+td.r,th.r{text-align:right}
+td.setup{white-space:normal;min-width:12ch;max-width:26ch;line-height:1.35}
+.thesis{overflow-wrap:anywhere}
+tr.sig{cursor:pointer;transition:background 140ms var(--ease)}
+tr.sig:hover{background:var(--color-surface-raised)}
+tr.sig button{all:unset;cursor:pointer;font-weight:600;color:var(--color-text)}
+tr.sig button:focus-visible{outline:2px solid var(--color-action);outline-offset:3px}
+.side{font-size:.72rem;font-weight:700;letter-spacing:.04em;padding:.2rem .4rem;border-radius:2px;border:1px solid currentColor}
+.spark{width:120px;height:34px;display:block}
+tr.detail td{background:var(--color-surface-raised);white-space:normal;padding:var(--space-5)}
+.detail-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:var(--space-6)}
+.detail-grid svg{width:100%;height:200px;background:var(--color-surface-sunk);border:1px solid var(--color-line);border-radius:var(--radius)}
+.checks{display:grid;grid-template-columns:auto 1fr;gap:var(--space-2) var(--space-4);margin:0}
+.checks dt{color:var(--color-text-muted)}
+.checks dd{margin:0}
+.thesis{margin:var(--space-4) 0 0;color:var(--color-text);max-width:60ch}
+.more{display:block;margin:var(--space-5) auto 0;padding:.8rem 1.2rem}
+.months{margin-top:var(--space-6)}
+
+footer{border-top:1px solid var(--color-line);padding:var(--space-6) 0 var(--space-8);font-size:var(--step--1);color:var(--color-text-muted)}
+footer p{max-width:75ch;margin:0 0 var(--space-3)}
+
+@media (max-width:900px){
+  .stats{grid-template-columns:repeat(3,1fr)}
+  .stat:nth-child(4){border-left:0;padding-left:0}
+  .stat:nth-child(n+4){border-top:1px solid var(--color-line)}
+  .split{grid-template-columns:1fr;gap:var(--space-5)}
+  .detail-grid{grid-template-columns:minmax(0,1fr)}
+  .hide-md{display:none}
+}
+@media (max-width:560px){
+  .wrap{padding:0 var(--space-4)}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .stat:nth-child(n){border-left:0;padding-left:0}
+  .stat:nth-child(even){padding-left:var(--space-4);border-left:1px solid var(--color-line)}
+  .stat:nth-child(n+3){border-top:1px solid var(--color-line)}
+  .parts{columns:1}
+  .hide-sm{display:none}
+  .filters{margin-left:0}
+  .funnel li{grid-template-columns:6.5rem 1fr}
+  .spark{width:72px}
+  tr.detail td{padding:var(--space-4) var(--space-3)}
+  tbody td,thead th{padding-left:var(--space-2);padding-right:var(--space-2)}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="icon.svg" alt="" width="26" height="26">TV Copilot Live</a>
+    <p class="live" aria-live="polite"><i aria-hidden="true"></i><span id="updated">Loading the record…</span></p>
+  </div>
+</header>
+
+<main>
+  <section class="hero wrap" aria-labelledby="h1">
+    <h1 id="h1">Every signal since 30 August, losses included.</h1>
+    <p>TV Copilot scans crypto futures every 30 minutes and sends a signal only when its rules engine and an AI review both agree. <strong>This page lists every signal it has sent</strong>, with the chart, the levels and how it ended. It refreshes from the live engine every 30 minutes.</p>
+    <dl class="stats" id="stats" aria-live="polite">
+      <div class="stat lead"><dt>Total result</dt><dd class="num" id="s-total">…</dd></div>
+      <div class="stat"><dt>Closed signals</dt><dd class="num" id="s-closed">…</dd></div>
+      <div class="stat"><dt>Win rate</dt><dd class="num" id="s-win">…</dd></div>
+      <div class="stat"><dt>Average per trade</dt><dd class="num" id="s-avg">…</dd></div>
+      <div class="stat"><dt>Worst drawdown</dt><dd class="num" id="s-dd">…</dd></div>
+      <div class="stat"><dt>Total AI cost</dt><dd class="num" id="s-cost">…</dd></div>
+    </dl>
+    <p class="fine">R is the amount risked on a trade: +1R means a trade made what it risked, −1R means it lost it. Results are measured at the signal's own levels, before exchange fees and slippage.</p>
+  </section>
+
+  <section class="curve" aria-labelledby="curve-h">
+    <div class="wrap">
+      <h2 id="curve-h">Running total, in R</h2>
+      <p class="fine" style="margin:0">Each step is one closed signal, in the order it closed.</p>
+      <svg id="equity" role="img" aria-label="Running total of results in R"></svg>
+    </div>
+  </section>
+
+  <section class="section wrap" aria-labelledby="engine-h">
+    <div class="split">
+      <div>
+        <h2 id="engine-h">Most of the work happens before the AI sees a chart.</h2>
+        <p>The rules engine checks every chart on its own: the 4-hour trend, which way Bitcoin is moving, whether volatility has squeezed, how far the stop and target sit in ATR, volume, and the hour of day. Only charts that score high enough, and beat the rest of that sweep, are sent to Claude for a second opinion.</p>
+        <p>An AI answer alone never makes a signal. It has to pass the engine's own minimum confidence and reward-to-risk. Some signals also get a second review from a stronger judge model, which currently runs in advisory mode: its verdict is recorded on the signal below.</p>
+      </div>
+      <div>
+        <ol class="funnel" id="funnel" aria-label="From chart checks to closed trades"></ol>
+        <ul class="parts">
+          <li><strong>Limit entries that expire</strong>If price never reaches the entry within a few bars, the signal is cancelled and counts as expired, not as a win.</li>
+          <li><strong>Exits run by the engine</strong>Break-even, trailing stops and a time stop close trades without waiting for a person.</li>
+          <li><strong>Cooldowns and brakes</strong>A coin that just fired waits 8 hours before it can fire again, and a coin on a losing streak can be paused.</li>
+          <li><strong>Cost limits</strong>The engine decides how many AI calls each sweep may spend, which is why the total AI bill stays this low.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section wrap" aria-labelledby="log-h" style="padding-top:0">
+    <div class="log-head">
+      <h2 id="log-h">The signal log</h2>
+      <div class="filters" role="group" aria-label="Filter signals">
+        <button type="button" data-f="all" aria-pressed="true">All</button>
+        <button type="button" data-f="win" aria-pressed="false">Wins</button>
+        <button type="button" data-f="loss" aria-pressed="false">Losses</button>
+        <button type="button" data-f="open" aria-pressed="false">Open</button>
+        <button type="button" data-f="expired" aria-pressed="false">Expired</button>
+        <label class="sr" for="q">Search by coin</label>
+        <input class="search" id="q" type="search" placeholder="Coin, e.g. SOL" autocomplete="off">
+      </div>
+    </div>
+    <p class="fine" id="count" style="margin:0 0 var(--space-4)"></p>
+    <div style="overflow-x:auto">
+      <table>
+        <caption class="sr">Every TV Copilot signal, newest first. Select a row to see why it fired.</caption>
+        <thead><tr>
+          <th scope="col">Coin</th><th scope="col">Side</th><th scope="col" class="hide-sm">Sent</th>
+          <th scope="col" class="hide-md">Setup</th><th scope="col" class="hide-sm">24h before</th>
+          <th scope="col" class="r hide-md">Entry</th><th scope="col" class="r hide-md">Stop</th>
+          <th scope="col" class="hide-sm">Result</th><th scope="col" class="r">R</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <button type="button" class="more" id="more" hidden>Show 50 more</button>
+
+    <div class="months">
+      <h2 style="font-size:var(--step-1);margin:var(--space-7) 0 var(--space-3)">By month</h2>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th scope="col">Month</th><th scope="col" class="r">Signals</th><th scope="col" class="r">Closed</th><th scope="col" class="r">Win rate</th><th scope="col" class="r">Result</th><th scope="col" class="r">Charts checked</th><th scope="col" class="r">AI cost</th></tr></thead>
+          <tbody id="months"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><strong style="color:var(--color-text)">Research, not financial advice.</strong> These are the engine's own signals measured at their stated levels. Real trading adds fees, slippage and missed fills, and past results say nothing certain about future ones.</p>
+    <p>Built by Swayam Jain. The data on this page is exported from the live engine; account sizes and keys are never included.</p>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const $ = (q) => document.querySelector(q);
+  const CLOSED = new Set(['stop', 'target', 'timeout', 'breakeven']);
+  const fmtR = (r) => (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r).toFixed(2) + 'R';
+  const cls = (r) => (r > 0.05 ? 'win' : r < -0.05 ? 'loss' : 'flat');
+  const fmtDate = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const fmtTime = (t) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const coin = (s) => s.replace(/USDT$/, '');
+  const price = (v, p) => (typeof v === 'number' ? v.toFixed(Math.max(0, p ?? 4)) : '–');
+
+  function result(s) {
+    if (CLOSED.has(s.outcome) && typeof s.rMultiple === 'number') {
+      const names = { stop: 'Stopped', target: 'Target hit', timeout: 'Time stop', breakeven: 'Break-even' };
+      return { closed: true, r: s.rMultiple, label: names[s.outcome], k: cls(s.rMultiple) };
+    }
+    if (s.outcome === 'expired') return { closed: false, label: 'Expired, never filled', k: 'flat' };
+    return { closed: false, label: s.enteredAt ? 'Open' : 'Waiting for entry', k: 'flat', open: true };
+  }
+
+  function sparkSVG(s, w, h, full) {
+    const pts = s.spark || [];
+    if (pts.length < 2) return '';
+    const levels = [s.entry, s.stopLoss, s.takeProfit1].filter((v) => typeof v === 'number');
+    const all = pts.concat(levels);
+    let lo = Math.min(...all), hi = Math.max(...all);
+    const pad = (hi - lo) * 0.08 || hi * 0.001; lo -= pad; hi += pad;
+    const plotW = full ? w * 0.78 : w;
+    const y = (v) => (h - ((v - lo) / (hi - lo)) * h).toFixed(1);
+    const line = pts.map((v, i) => `${((i / (pts.length - 1)) * plotW).toFixed(1)},${y(v)}`).join(' ');
+    let out = `<polyline fill="none" stroke="var(--color-text-muted)" stroke-width="${full ? 1.6 : 1.2}" points="${line}"/>`;
+    const lv = [[s.stopLoss, 'var(--color-loss)', 'Stop'], [s.takeProfit1, 'var(--color-win)', 'Target'], [s.entry, 'var(--color-action)', 'Entry']];
+    for (const [v, c, n] of lv) {
+      if (typeof v !== 'number') continue;
+      out += `<line x1="${full ? 0 : plotW * 0.7}" x2="${w}" y1="${y(v)}" y2="${y(v)}" stroke="${c}" stroke-width="1" stroke-dasharray="${full ? '4 3' : '2 2'}"/>`;
+      if (full) out += `<text x="${w - 4}" y="${+y(v) - 5}" fill="${c}" font-size="11" text-anchor="end" font-family="var(--font-figures)">${n} ${price(v, s.precision)}</text>`;
+    }
+    return `<svg class="${full ? '' : 'spark'}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">${out}</svg>`;
+  }
+
+  function drawEquity(closed) {
+    const svg = $('#equity');
+    const W = svg.clientWidth || 1000, H = svg.clientHeight || 300;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    let eq = 0; const pts = [0];
+    for (const s of closed) { eq += s.rMultiple; pts.push(eq); }
+    const lo = Math.min(0, ...pts), hi = Math.max(...pts);
+    const padT = 18, padB = 22;
+    const x = (i) => (i / (pts.length - 1)) * (W - 56);
+    const y = (v) => padT + (1 - (v - lo) / (hi - lo || 1)) * (H - padT - padB);
+    const d = pts.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
+    const ticks = [];
+    const step = Math.pow(10, Math.floor(Math.log10(Math.max(1, hi - lo)))) * (hi - lo > 200 ? 1 : 0.5);
+    for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) {
+      ticks.push(`<line x1="0" x2="${W - 56}" y1="${y(t)}" y2="${y(t)}" stroke="var(--color-line)" stroke-width="1"/><text x="${W - 50}" y="${y(t) + 4}" fill="var(--color-text-muted)" font-size="11" font-family="var(--font-figures)">${t > 0 ? '+' : ''}${t}R</text>`);
+    }
+    const first = closed[0], last = closed[closed.length - 1];
+    svg.innerHTML = ticks.join('') +
+      `<path d="${d}L${x(pts.length - 1)},${y(lo)}L0,${y(lo)}Z" fill="rgba(38,208,124,.08)"/>` +
+      `<path d="${d}" fill="none" stroke="var(--color-win)" stroke-width="2" stroke-linejoin="round"/>` +
+      `<text x="0" y="${H - 4}" fill="var(--color-text-muted)" font-size="11" font-family="var(--font-figures)">${fmtDate(first.outcomeAt || first.createdAt)}</text>` +
+      `<text x="${W - 56}" y="${H - 4}" fill="var(--color-text-muted)" font-size="11" text-anchor="end" font-family="var(--font-figures)">${fmtDate(last.outcomeAt || last.createdAt)}</text>`;
+  }
+
+  function detail(s, res) {
+    const yes = (b) => (b === true ? 'Yes' : b === false ? 'No' : '–');
+    const trend = (t) => (t ? t[0].toUpperCase() + t.slice(1) : '–');
+    const judge = s.judge && s.judge.verdict ? `${s.judge.verdict === 'veto' && !s.vetoed ? 'Advised against (advisory mode)' : s.judge.verdict === 'veto' ? 'Vetoed, signal blocked' : 'Approved'}` : 'Not reviewed';
+    return `<div class="detail-grid">
+      <div>${sparkSVG(s, 560, 200, true)}<p class="fine">Price over the 24 hours before the signal, with its entry, stop and first target.</p></div>
+      <div>
+        <dl class="checks">
+          <dt>Setup</dt><dd>${esc(s.setupName || '–')}</dd>
+          <dt>Sent</dt><dd class="num">${fmtTime(s.createdAt)}</dd>
+          <dt>4-hour trend</dt><dd>${trend(s.htfTrend)}</dd>
+          <dt>Bitcoin agrees</dt><dd>${yes(s.btcGateOk)}</dd>
+          <dt>AI confidence</dt><dd class="num">${s.confidence ?? '–'}</dd>
+          <dt>Reward to risk</dt><dd class="num">${s.rr ? s.rr.toFixed(2) : '–'}</dd>
+          <dt>Stop distance</dt><dd class="num">${s.stopAtr ?? '–'} ATR${s.stopPct ? ` (${s.stopPct.toFixed(2)}%)` : ''}</dd>
+          <dt>Judge model</dt><dd>${judge}</dd>
+          <dt>Entry / stop / target</dt><dd class="num">${price(s.entry, s.precision)} / ${price(s.stopLoss, s.precision)} / ${price(s.takeProfit1, s.precision)}</dd>
+          <dt>Result</dt><dd class="${res.k}">${res.label}${res.closed ? ` <span class="num">${fmtR(res.r)}</span>` : ''}</dd>
+          <dt>AI cost</dt><dd class="num">${s.callCost ? '$' + s.callCost.toFixed(4) : '–'}</dd>
+        </dl>
+        ${s.thesis ? `<p class="thesis">“${esc(s.thesis)}”</p><p class="fine">The AI's reason, as it was sent.</p>` : ''}
+      </div></div>`;
+  }
+
+  let all = [], view = [], shown = 0, filter = 'all', query = '';
+
+  function applyFilter() {
+    view = all.filter((s) => {
+      const r = s._res;
+      if (query && !coin(s.symbol).toLowerCase().includes(query)) return false;
+      if (filter === 'win') return r.closed && r.r > 0.05;
+      if (filter === 'loss') return r.closed && r.r < -0.05;
+      if (filter === 'open') return !!r.open;
+      if (filter === 'expired') return s.outcome === 'expired';
+      return true;
+    });
+    shown = 0; $('#rows').innerHTML = ''; more();
+  }
+
+  function more() {
+    const frag = view.slice(shown, shown + 50).map((s) => {
+      const r = s._res;
+      return `<tr class="sig" data-id="${esc(s.id)}">
+        <td><button type="button" aria-expanded="false">${esc(coin(s.symbol))}</button></td>
+        <td><span class="side ${s.action === 'long' ? 'win' : 'loss'}">${s.action === 'long' ? 'LONG' : 'SHORT'}</span></td>
+        <td class="num hide-sm muted">${fmtTime(s.createdAt)}</td>
+        <td class="hide-md muted setup">${esc(s.setupName || '')}</td>
+        <td class="hide-sm">${sparkSVG(s, 120, 34, false)}</td>
+        <td class="num r hide-md">${price(s.entry, s.precision)}</td>
+        <td class="num r hide-md muted">${price(s.stopLoss, s.precision)}</td>
+        <td class="${r.k} hide-sm">${r.label}</td>
+        <td class="num r ${r.k}">${r.closed ? fmtR(r.r) : r.open ? 'Open' : s.outcome === 'expired' ? 'Expired' : '–'}</td></tr>`;
+    }).join('');
+    $('#rows').insertAdjacentHTML('beforeend', frag);
+    shown = Math.min(view.length, shown + 50);
+    $('#count').textContent = `Showing ${shown} of ${view.length} signals, newest first. Select a row to see why it fired.`;
+    $('#more').hidden = shown >= view.length;
+  }
+
+  $('#rows').addEventListener('click', (e) => {
+    const tr = e.target.closest('tr.sig'); if (!tr) return;
+    const btn = tr.querySelector('button');
+    const next = tr.nextElementSibling;
+    if (next && next.classList.contains('detail')) { next.remove(); btn.setAttribute('aria-expanded', 'false'); return; }
+    const s = all.find((x) => x.id === tr.dataset.id);
+    tr.insertAdjacentHTML('afterend', `<tr class="detail"><td colspan="9">${detail(s, s._res)}</td></tr>`);
+    btn.setAttribute('aria-expanded', 'true');
+  });
+  $('#more').addEventListener('click', more);
+  document.querySelectorAll('.filters button').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('.filters button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    filter = b.dataset.f; applyFilter();
+  }));
+  $('#q').addEventListener('input', (e) => { query = e.target.value.trim().toLowerCase(); applyFilter(); });
+
+  fetch('data/record.json', { cache: 'no-cache' }).then((r) => r.json()).then((data) => {
+    all = data.signals.map((s) => ({ ...s, _res: result(s) })).sort((a, b) => b.createdAt - a.createdAt);
+    const closed = all.filter((s) => s._res.closed).sort((a, b) => (a.outcomeAt || a.createdAt) - (b.outcomeAt || b.createdAt));
+    const total = closed.reduce((a, s) => a + s.rMultiple, 0);
+    const wins = closed.filter((s) => s.rMultiple > 0.05).length;
+    let eq = 0, peak = 0, dd = 0;
+    for (const s of closed) { eq += s.rMultiple; peak = Math.max(peak, eq); dd = Math.min(dd, eq - peak); }
+    const u = Object.values(data.usage || {});
+    const cost = u.reduce((a, m) => a + (m.costUsd || 0) + (m.judgeCostUsd || 0), 0);
+    const calls = u.reduce((a, m) => a + (m.calls || 0), 0);
+    const skipped = u.reduce((a, m) => a + (m.skipped || 0), 0);
+
+    const totalEl = $('#s-total');
+    totalEl.textContent = (total >= 0 ? '+' : '−') + Math.abs(total).toFixed(1) + 'R';
+    totalEl.className = 'num ' + (total >= 0 ? 'win' : 'loss');
+    $('#s-closed').textContent = closed.length.toLocaleString("en-US");
+    $('#s-win').textContent = (closed.length ? (100 * wins / closed.length).toFixed(1) : '0') + '%';
+    $('#s-avg').textContent = fmtR(closed.length ? total / closed.length : 0);
+    $('#s-dd').textContent = '−' + Math.abs(dd).toFixed(1) + 'R';
+    $('#s-cost').textContent = '$' + cost.toFixed(2);
+    $('#updated').textContent = 'Updated ' + fmtTime(data.generatedAt);
+
+    const filled = all.filter((s) => s.enteredAt).length;
+    const steps = [
+      [skipped + calls, 'charts checked by the rules engine'],
+      [calls, 'passed the rules and were sent to the AI'],
+      [all.length, 'became signals'],
+      [filled, 'were filled at their entry price'],
+      [closed.length, 'have closed'],
+    ];
+    const maxLog = Math.log10(steps[0][0]);
+    $('#funnel').innerHTML = steps.map(([n, t]) => `<li><b class="num">${n.toLocaleString("en-US")}</b><div><div class="bar" style="width:${Math.max(1, (Math.log10(Math.max(n, 1)) / maxLog) * 100).toFixed(1)}%"></div><span>${t}</span></div></li>`).join('');
+
+    const byMonth = {};
+    for (const s of all) {
+      const k = new Date(s.createdAt).toISOString().slice(0, 7);
+      const m = byMonth[k] || (byMonth[k] = { n: 0, c: 0, w: 0, r: 0 });
+      m.n++; if (s._res.closed) { m.c++; m.r += s.rMultiple; if (s.rMultiple > 0.05) m.w++; }
+    }
+    $('#months').innerHTML = Object.keys(byMonth).sort().reverse().map((k) => {
+      const m = byMonth[k], us = (data.usage || {})[k] || {};
+      const label = new Date(k + '-01T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+      return `<tr><td>${label}</td><td class="num r">${m.n}</td><td class="num r">${m.c}</td><td class="num r">${m.c ? (100 * m.w / m.c).toFixed(1) + '%' : '–'}</td><td class="num r ${cls(m.r)}">${fmtR(m.r)}</td><td class="num r muted">${((us.calls || 0) + (us.skipped || 0)).toLocaleString("en-US")}</td><td class="num r">$${((us.costUsd || 0) + (us.judgeCostUsd || 0)).toFixed(2)}</td></tr>`;
+    }).join('');
+
+    drawEquity(closed);
+    let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => drawEquity(closed), 150); });
+    applyFilter();
+  }).catch(() => { $('#updated').textContent = 'Could not load the record. Try refreshing.'; });
+})();
+</script>
+</body>
+</html>
